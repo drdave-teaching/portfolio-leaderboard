@@ -68,6 +68,8 @@ def render(final, entries, prices, links, updated, class_fund=None):
     out.append("<script>%s</script></head><body>" % interactive.JS)
     out.append("<header><div class='wrap'><h1>OPIM 5641 · Final Project Leaderboard</h1>")
     sub = "Fall 2026 · every final fund starts with $10,000 · updated %s" % html.escape(updated)
+    if scoring.RACE_LOCKED:
+        sub = "Fall 2026 · every final fund starts with $10,000 · FINAL STANDINGS"
     if final["last_close"]:
         sub += " · prices through the close of %s" % html.escape(final["last_close"])
     out.append("<div class='sub'>%s</div></div></header><div class='wrap'>" % sub)
@@ -88,14 +90,20 @@ def render(final, entries, prices, links, updated, class_fund=None):
     if len(board) > 0 and len(class_path) > 1:
         class_growth = 100 * (class_path.iloc[-1] / class_path.iloc[0] - 1)
         out.append("<div class='card'><div class='big'>%s</div><div class='lab'>the class fund since the first final fund started</div></div>" % page.pct(class_growth))
-    out.append("<div class='card'><div class='big'>Dec 2</div><div class='lab'>the race ends at this market close</div></div>")
+    if scoring.RACE_LOCKED:
+        out.append("<div class='card'><div class='big'>Dec 2</div><div class='lab'>the race ended at this market close</div></div>")
+    else:
+        out.append("<div class='card'><div class='big'>Dec 2</div><div class='lab'>the race ends at this market close</div></div>")
     out.append("</div>")
+    if scoring.RACE_LOCKED:
+        out.append("<p class='note' style='font-size:15px'><b>The race is over. These are the final standings</b>, locked at "
+                   "the market close on %s. Nothing on this page changes after that close.</p>" % RACE_ENDS)
 
     out.append("<p class='note' style='font-size:15px'><b>Only final funds are here</b>: funds sent from the Studio 6 notebook, "
                "<i>Your Final Fund</i>. <b>The race starts at the opening bell on %s (9:30 AM Eastern)</b>: every final fund "
                "sent before then starts together, with $10,000 at that morning's opening prices. You can change your fund "
                "and send again before the bell, and the last one you send is the one that starts. A fund sent or changed "
-               "after the bell counts from the next market close. The race ends at the market close on %s. "
+               "after the bell counts from the next market close. The race ended at the market close on %s. "
                "The Studio 5 funds are on their own tab.</p>" % (RACE_STARTS, RACE_ENDS))
 
     if len(board) == 0 and len(pending) == 0:

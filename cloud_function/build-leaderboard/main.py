@@ -192,6 +192,9 @@ def get_prices(bucket, tickers, first_entry_utc, now_utc):
 
     # during the trading day Yahoo returns today's price so far as today's row: it is not a close, so drop it
     last_close = latest_expected_close(now_utc)
+    if scoring.RACE_LOCKED:
+        # the race is over: the price table stops at its last day, so Yahoo is not asked again and nothing moves
+        last_close = min(last_close, scoring.RACE_END_DAY)
     if cached is not None:
         cached = cached[cached.index <= last_close]
 
@@ -239,6 +242,7 @@ def build_http(request):
         public_bucket = client.bucket(PUBLIC_BUCKET)
 
         entries = read_entries(entries_bucket)
+        entries = scoring.lock_entries(entries)   # the race is over: anything sent after the final close is left out
         tag_concentrated(entries)
         tag_final(entries)
         apply_nicknames(entries_bucket, entries)
@@ -265,6 +269,7 @@ def build_http(request):
             prices = get_prices(entries_bucket, tickers, first, now_utc)
         if prices is None or len(prices) == 0:
             prices = pd.DataFrame(columns=[scoring.BENCHMARK], dtype=float)
+        prices = scoring.lock_prices(prices)
 
         result = scoring.build_board(entries, prices, allowed_netids=allowed)
         # two arenas, each ranked on its own: the Studio 5 funds (practice) and the final-project funds
@@ -284,7 +289,7 @@ def build_http(request):
         # the featured fund (watching only, never part of the scoring)
         featured = None
         featured_text = read_text(entries_bucket, live.FEATURED_KEY)
-        if featured_text is not None and featured_text.strip() != "" and len(prices) > 0:
+        if featured_text is not None and featured_text.strip() != "" and len(prices) > 0 and not scoring.RACE_LOCKED:
             try:
                 featured = live.featured(featured_text.strip().lower(), entries, prices, result, entries_bucket,
                                          now_utc, EASTERN, read_text, write_text)

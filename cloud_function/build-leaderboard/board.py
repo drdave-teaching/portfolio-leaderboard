@@ -90,6 +90,35 @@ def close_time_utc(day):
     return pd.Timestamp(local).tz_convert("UTC")
 
 
+# THE END OF THE RACE (Dr. Dave, Dec 3): the race ended at the 4:00 PM close on RACE_END_DAY. While RACE_LOCKED is
+# True the whole site stays at the final numbers: no price after that day is used, and an entry received after that
+# close is left out of the scoring (it is still kept in the bucket).
+RACE_END_DAY = pd.Timestamp("2026-12-02")
+RACE_LOCKED = True
+
+
+def lock_prices(prices):
+    """The price table with no row after the last day of the race."""
+    if not RACE_LOCKED or prices is None or len(prices) == 0:
+        return prices
+    return prices[prices.index <= RACE_END_DAY]
+
+
+def lock_entries(entries):
+    """The entries received by the closing bell of the last day of the race."""
+    if not RACE_LOCKED:
+        return entries
+    end = close_time_utc(RACE_END_DAY)
+    kept = []
+    for entry in entries:
+        received = pd.Timestamp(entry["received_utc"])
+        if received.tzinfo is None:
+            received = received.tz_localize("UTC")
+        if received <= end:
+            kept.append(entry)
+    return kept
+
+
 def first_close_after(received_utc, trading_days):
     """The first trading day whose close is after the entry was received, or None if that close has not happened."""
     received = pd.Timestamp(received_utc)
